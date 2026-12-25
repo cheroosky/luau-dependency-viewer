@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Luau dependency viewer</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f4ef;color:#1b2f36;font:16px/1.5 system-ui;margin:auto;padding:5vw;max-width:1350px}
+header,h2,small{font:600 12px/1.5 monospace;letter-spacing:.1em;text-transform:uppercase;color:#476465}
+h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.055em;margin:14px 0}
+input,button{color:inherit;font:14px monospace;padding:13px;border:1px solid #c8d4d1;background:white;border-radius:7px;max-width:100%}
+button{cursor:pointer;overflow-wrap:anywhere;text-align:left}
+button:hover,button:focus{border-color:#16796b;background:#daf5ef}
+button[aria-current=true]{background:#193b42;color:white}
+section{margin:25px 0;padding:24px;border:1px solid #c9d4cd;border-radius:16px;background:#ebece6}
+.graph{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:28px;align-items:center}
+.graph button{display:block;width:100%;margin:7px 0}
+#focus{background:#116453;color:white;border-radius:12px;padding:24px;text-align:center;overflow-wrap:anywhere;font:600 16px monospace}
+#list{display:flex;flex-wrap:wrap;gap:7px;max-height:270px;overflow:auto}
+#status{color:#576861;margin-bottom:28px}
+#issues{color:#8a3916;overflow-wrap:anywhere}
+input{width:100%;margin-bottom:12px}
+@media(max-width:700px){.graph{grid-template-columns:1fr;gap:12px}}
+</style>
+<header>Luau &nbsp; / &nbsp; Static analysis</header><h1>Module explorer</h1>
+<div id="status"></div><div id="issues"></div>
+<section class="graph"><div><h2>Required by →</h2><div id="parents"></div></div>
+<div id="focus" aria-live="polite"></div><div><h2>→ Requires</h2><div id="children"></div></div></section>
+<h2>All scripts</h2><input type="search" placeholder="Find a script by path" aria-label="Find a script"><div id="list"></div>
+<script>
+const data=/*DATA*/;
+const $=s=>document.querySelector(s);
+const paths=Object.keys(data.edges);
+const incoming=new Map(paths.map(p=>[p,[]]));
+let total=0;
+for(const [from,to] of Object.entries(data.edges))for(const p of to){incoming.get(p).push(from);total++}
+$('#status').textContent=paths.length+' scripts   /   '+total+' dependencies   /   '+data.cycles.length+' cycles   /   '+data.unresolved.length+' unresolved';
+let current=paths[0];
+function buttons(id,items){
+  const box=$(id);
+  box.replaceChildren();
+  if(!items.length)box.textContent=id==='#list'?'No matches':'None';
+  for(const file of items){
+    const b=document.createElement('button');
+    b.textContent=file;
+    b.setAttribute('aria-current',file===current);
+    b.onclick=()=>select(file);
+    box.append(b);
+  }
+}
+function search(){buttons('#list',paths.filter(p=>p.toLowerCase().includes($('input').value.toLowerCase())))}
+function select(file){
+  current=file;
+  $('#focus').textContent=file;
+  buttons('#parents',incoming.get(file));
+  buttons('#children',data.edges[file]);
+  search();
+}
+for(const message of [...data.cycles.map(c=>'Cycle · '+c.join(' → ')),...data.unresolved.map(([file,arg])=>file+' · unresolved require('+arg+')')]){
+ const div=document.createElement('div');div.textContent=message;$('#issues').append(div)
+}
+$('input').oninput=search;
+select(current);
+</script></html>
